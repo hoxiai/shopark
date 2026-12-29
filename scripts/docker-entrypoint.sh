@@ -201,6 +201,11 @@ if [ -f "$persisted_release_dir/VERSION" ] && [ -f "$persisted_release_dir/shopa
         done
         sync_apps_from_dir "$persisted_release_dir/plugins/app"
         sync_themes_from_dir "$persisted_release_dir/themes"
+        if [ -f "$persisted_release_dir/RELEASE_TIME" ]; then
+            cp "$persisted_release_dir/RELEASE_TIME" "./RELEASE_TIME"
+        else
+            rm -f "./RELEASE_TIME"
+        fi
         # Commit the version last so an interrupted restore is retried at startup.
         cp "$persisted_release_dir/VERSION" "./VERSION"
     fi

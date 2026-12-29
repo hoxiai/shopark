@@ -319,6 +319,16 @@ if grep -q '^ARG SHOPARK_PREPARE_BINARY=' Dockerfile; then
     LEGACY_PREPARE_ARGS=(--build-arg "SHOPARK_PREPARE_BINARY=$SHOPARK_PREPARE_BIN")
 fi
 
+RELEASE_TIME_ARGS=()
+if grep -q '^ARG SHOPARK_RELEASED_AT=' Dockerfile; then
+    RELEASED_AT="${SHOPARK_RELEASED_AT:-}"
+    if [ -z "$RELEASED_AT" ] && [ -f "RELEASE_TIME" ]; then
+        RELEASED_AT="$(tr -d '[:space:]' < RELEASE_TIME 2>/dev/null || true)"
+    fi
+    RELEASED_AT="${RELEASED_AT:-$(date -u +"%Y-%m-%dT%H:%M:%SZ")}"
+    RELEASE_TIME_ARGS=(--build-arg "SHOPARK_RELEASED_AT=$RELEASED_AT")
+fi
+
 # 6. 执行构建
 echo "[Shopark] 开始构建镜像 (SHOPARK_BINARY=$SHOPARK_BIN)..."
 $ENGINE build \
@@ -326,6 +336,7 @@ $ENGINE build \
     --build-arg APK_MIRROR="$APK_MIRROR" \
     --build-arg SHOPARK_BINARY="$SHOPARK_BIN" \
     --build-arg SHOPARK_VERSION="$VERSION" \
+    "${RELEASE_TIME_ARGS[@]}" \
     "${LEGACY_PREPARE_ARGS[@]}" \
     -t "${IMAGE_NAME}:${VERSION}" \
     -t "${IMAGE_NAME}:latest" \

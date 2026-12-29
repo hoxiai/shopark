@@ -109,8 +109,12 @@ RUN mkdir -p data/geo config runtime public/uploads && \
     cp -r plugins/app /var/www/shopark/.builtin-plugins-app && \
     cp -r themes /var/www/shopark/.builtin-themes
 
+# 5. 写入版本发布时间（放在所有 COPY 之后，避免同版本重编时失效前序构建缓存）
+ARG SHOPARK_RELEASED_AT=
+RUN printf '%s\n' "${SHOPARK_RELEASED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" > /var/www/shopark/RELEASE_TIME
+
 EXPOSE 5490
 
-# 5. 入口与主程序启动
+# 6. 入口与主程序启动
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["./shopark"]
