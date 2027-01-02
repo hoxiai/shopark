@@ -65,7 +65,7 @@ ENV TZ=UTC
 FROM runtime AS plugins
 WORKDIR /build
 COPY plugins ./
-RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --no-plugins --no-scripts
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-plugins --no-scripts
 
 # 仅安装独立主题编译器；锁文件是 Site 锁文件的副本（build-image.sh 构建前同步），确保 Vue/编译器版本一致。
 # 源码仓与 release 归档里都位于 scripts/theme-builder/，两边用同一份 Dockerfile。
@@ -80,6 +80,21 @@ RUN yarn install --production --non-interactive && \
 # 最终运行镜像
 # ==========================================
 FROM runtime
+# 浏览器仅安装在交付层；精简自托管镜像可显式关闭，但不能以静态检查代替发布验收。
+ARG SHOPARK_WITH_BROWSER=1
+RUN case "$SHOPARK_WITH_BROWSER" in \
+      1) apk add --no-cache chromium font-noto-cjk && adduser -S -D -H -G nogroup shopark-browser ;; \
+      0) true ;; *) exit 1 ;; esac
+ENV SHOPARK_BROWSER_USER=shopark-browser CHROME_NO_SANDBOX=1
+RUN printf '%s\n' \
+        'opcache.enable=1' \
+        'opcache.enable_cli=1' \
+        'opcache.memory_consumption=128' \
+        'opcache.interned_strings_buffer=16' \
+        'opcache.max_accelerated_files=10000' \
+        'opcache.validate_timestamps=1' \
+        'opcache.revalidate_freq=60' \
+        > /usr/local/etc/php/conf.d/zz-shopark-opcache.ini
 ARG SHOPARK_BINARY=dist/shopark-linux-amd64
 ARG SHOPARK_VERSION=v1.0.0
 
@@ -100,6 +115,7 @@ COPY --from=theme-builder /build ./scripts/theme-builder
 RUN node -e 'const fs=require("fs");const host=JSON.parse(fs.readFileSync("/var/www/shopark/dist/site/server/theme-runtime.json","utf8")).vueVersion;const builder=JSON.parse(fs.readFileSync("/var/www/shopark/scripts/theme-builder/node_modules/vue/package.json","utf8")).version;if(!host||host!==builder){console.error("theme-builder vueVersion mismatch: host="+host+" builder="+builder);process.exit(1)}'
 COPY scripts/build-ai-decor-theme.mjs scripts/run-ai-launch.mjs scripts/theme-private-browser-verify.mjs ./scripts/
 COPY scripts/lib/resolve-ts.mjs scripts/lib/ai-decor-modules.mjs scripts/lib/theme-decor-files.mjs scripts/lib/chrome-cdp.mjs ./scripts/lib/
+RUN if [ "$SHOPARK_WITH_BROWSER" = 1 ]; then node scripts/theme-private-browser-verify.mjs --self-test; fi
 
 # 3. 复制容器入口脚本并赋予执行权限
 COPY --chmod=755 scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
